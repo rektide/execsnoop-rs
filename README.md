@@ -1,28 +1,114 @@
-# execsnoop-rs
+# execsnoop-rc
 
-> Rust port of perf-tools' execsnoop to libbpf-rs
+> Rust port of perf-tools' execsnoop
 
-A library and binaries
+A library and binaries for tracing exec() syscalls using eBPF.
 
-# `execsnooprs`
+## Crates
 
-> General use binary
+### libbpf-rs Implementation (C BPF + Rust userspace)
 
-# `execsnoopd`
+| Crate | Description | Status |
+|-------|-------------|--------|
+| `execsnoop-rs` | Library with BPF program using libbpf-rs | ✅ Complete |
+| `execsnoop-rs-bin` | Simple binary, outputs JSON lines | ✅ Complete |
+| `execsnoopd` | Daemon with papaya maps, Unix socket | ✅ Complete |
+| `execsnoopctl` | CLI to query execsnoopd | ✅ Complete |
+
+### aya Implementation (Pure Rust BPF)
+
+| Crate | Description | Status |
+|-------|-------------|--------|
+| `execsnoop-aya-common` | Shared Event struct (no_std) | ✅ Complete |
+| `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf | ✅ BPF complete, needs bpf-linker |
+| `execsnoop-aya` | Userspace binary using aya | 🚧 WIP - API updates needed |
+
+---
+
+## `execsnoop-rs-bin`
+
+> Simple binary that prints exec events as JSON lines
+
+```bash
+sudo ./execsnoop-rs-bin
+{"pid":1234,"ppid":1,"uid":1000,"gid":1000,"comm":"ls","args":"-la"}
+```
+
+## `execsnoopd`
 
 > A user-usable json-lines logging daemon for execsnoop
 
-| option      | description                                   |
-| ----------- | --------------------------------------------- |
-| `user-file` | file to append into in user runtime directory |
+| Option | Description |
+|--------|-------------|
+| `--user-file` | File to append into in user runtime directory |
+| `--socket` | Unix socket path (default: `/run/execsnoopd.sock`) |
 
-- two levels of `papaya` maps that go from uid -> pid -> parent pid
+- Two levels of `papaya` maps: `uid -> pid -> process info`
+- Uses `SO_PEERCRED` to identify connecting user
 
-# `execsnoopctl`
+## `execsnoopctl`
 
-| commands | description                                      |
-| -------- | ------------------------------------------------ |
-| `list`   | list all active processes for user               |
-| `dep`    | print dependency or dependencies for a given pid |
+| Command | Description |
+|---------|-------------|
+| `list` | List all active processes for user |
+| `dep <pid>` | Print dependency chain for a given pid |
 
-These commands need to query the execsnoopd server. The server needs awareness of what user is querying them and to filter results.
+## Building
+
+### libbpf-rs version
+
+```bash
+cargo build --release
+```
+
+Requires: `libelf-dev`, `libbpf-dev`, `clang`
+
+### aya version
+
+```bash
+# Install bpf-linker
+cargo install bpf-linker
+
+# Install nightly toolchain with rust-src
+rustup toolchain install nightly --component rust-src
+
+cargo build -p execsnoop-aya --release
+```
+
+## Architecture
+
+```
+┌─────────────────┐     RingBuffer      ┌──────────────────┐
+│   BPF Program   │ ──────────────────▶ │   Userspace      │
+│ (tracepoint)    │                     │   Binary         │
+└─────────────────┘                     └──────────────────┘
+
+execsnoopd:
+┌─────────────────┐    PerfEventArray   ┌──────────────────┐
+│   BPF Program   │ ──────────────────▶ │   Daemon         │
+│                 │                     │  (papaya maps)    │
+└─────────────────┘                     │        │         │
+                                        │  Unix Socket     │
+                                        │        │         │
+                                        └────────┼─────────┘
+                                                 │
+                                        ┌────────▼────────┐
+                                        │  execsnoopctl   │
+                                        └─────────────────┘
+```
+
+## Protocol
+
+execsnoopd ↔ execsnoopctl communicate via line-based JSON over Unix socket:
+
+```
+Request:  list
+Response: {"success":true,"data":[[pid,ppid,"comm","args"],...]}
+
+Request:  dep 1234
+Response: {"success":true,"data":[ppid,grandparent,...]}
+```
+
+## License
+
+MIT
