@@ -2,15 +2,17 @@
 #![no_std]
 
 use aya_ebpf::{
+    btf_maps::RingBuf,
     helpers::{bpf_get_current_pid_tgid, bpf_get_current_uid_gid},
-    macros::{map, tracepoint},
-    maps::PerfEventArray,
+    macros::{btf_map, tracepoint},
     programs::TracePointContext,
 };
 use execsnoop_aya_common::{Event, ARGS_LEN, COMM_LEN};
 
-#[map(name = "EVENTS")]
-static EVENTS: PerfEventArray<Event> = PerfEventArray::new(0);
+const RING_BUF_SIZE: usize = 256 * 1024;
+
+#[btf_map]
+static EVENTS: RingBuf<Event, RING_BUF_SIZE> = RingBuf::new();
 
 #[tracepoint]
 fn sched_process_exec(ctx: TracePointContext) -> u32 {
@@ -20,7 +22,11 @@ fn sched_process_exec(ctx: TracePointContext) -> u32 {
     }
 }
 
-unsafe fn try_sched_process_exec(ctx: TracePointContext) -> Result<u32, u32> {
+unsafe fn try_sched_process_exec(_ctx: TracePointContext) -> Result<u32, u32> {
+    let Some(mut entry) = EVENTS.reserve(0) else {
+        return Ok(0);
+    };
+
     let pid_tgid = bpf_get_current_pid_tgid();
     let uid_gid = bpf_get_current_uid_gid();
 
@@ -41,7 +47,8 @@ unsafe fn try_sched_process_exec(ctx: TracePointContext) -> Result<u32, u32> {
         Err(_) => {}
     }
 
-    EVENTS.output(&ctx, &event, 0);
+    entry.write(event);
+    entry.submit(0);
 
     Ok(0)
 }

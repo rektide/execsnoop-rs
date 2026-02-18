@@ -1,13 +1,11 @@
 use std::time::Duration;
 
-use aya::maps::perf::PerfEventArray;
+use aya::maps::ring_buf::RingBuf;
 use aya::programs::TracePoint;
-use aya::util::online_cpus;
 use aya::{include_bytes_aligned, Ebpf};
-use bytes::BytesMut;
 
 #[derive(Debug)]
-pub struct Error(anyhow::Error);
+pub struct Error(pub anyhow::Error);
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -27,12 +25,6 @@ impl From<aya::EbpfError> for Error {
     }
 }
 
-impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self {
-        Error(anyhow::Error::msg(e.to_string()))
-    }
-}
-
 impl From<aya::maps::MapError> for Error {
     fn from(e: aya::maps::MapError) -> Self {
         Error(anyhow::Error::msg(e.to_string()))
@@ -45,15 +37,9 @@ impl From<aya::programs::ProgramError> for Error {
     }
 }
 
-impl From<aya::maps::perf::PerfBufferError> for Error {
-    fn from(e: aya::maps::perf::PerfBufferError) -> Self {
-        Error(anyhow::Error::msg(e.to_string()))
-    }
-}
-
 pub struct AyaBackend {
     _ebpf: Ebpf,
-    buffers: Vec<aya::maps::perf::PerfEventArrayBuffer<aya::maps::MapData>>,
+    ring_buf: RingBuf<aya::maps::MapData>,
 }
 
 impl execsnoop_core_backend::Backend for AyaBackend {
@@ -80,20 +66,14 @@ impl execsnoop_core_backend::Backend for AyaBackend {
         program.load()?;
         program.attach("sched", "sched_process_exec")?;
 
-        let mut perf_array: PerfEventArray<_> = ebpf
+        let ring_buf = ebpf
             .take_map("EVENTS")
-            .ok_or_else(|| Error(anyhow::anyhow!("EVENTS map not found")))?
-            .try_into()?;
-
-        let cpus = online_cpus().map_err(|(_, e)| Error(anyhow::anyhow!("{}", e)))?;
-        let buffers: Vec<_> = cpus
-            .iter()
-            .map(|&cpu_id| perf_array.open(cpu_id, None))
-            .collect::<Result<Vec<_>, _>>()?;
+            .ok_or_else(|| Error(anyhow::anyhow!("EVENTS map not found")))?;
+        let ring_buf = RingBuf::try_from(ring_buf)?;
 
         Ok(Self {
             _ebpf: ebpf,
-            buffers,
+            ring_buf,
         })
     }
 
@@ -103,15 +83,10 @@ impl execsnoop_core_backend::Backend for AyaBackend {
 
     fn poll(&mut self, _timeout: Duration) -> Result<Vec<Event>, Self::Error> {
         let mut events = Vec::new();
-        for buf in &mut self.buffers {
-            let mut out_bufs: [BytesMut; 8] =
-                std::array::from_fn(|_| BytesMut::with_capacity(1024));
-            let result = buf.read_events(&mut out_bufs)?;
-            for data in out_bufs.iter().take(result.read) {
-                if data.len() >= std::mem::size_of::<Event>() {
-                    let event: &Event = unsafe { &*(data.as_ptr() as *const Event) };
-                    events.push(*event);
-                }
+        while let Some(data) = self.ring_buf.next() {
+            if data.len() >= std::mem::size_of::<Event>() {
+                let event: &Event = unsafe { &*(data.as_ptr() as *const Event) };
+                events.push(*event);
             }
         }
         Ok(events)
