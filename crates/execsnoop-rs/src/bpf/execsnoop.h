@@ -5,10 +5,10 @@
 #define COMM_LEN 16
 
 struct event {
-    pid_t pid;
-    pid_t ppid;
-    uid_t uid;
-    gid_t gid;
+    __u32 pid;
+    __u32 ppid;
+    __u32 uid;
+    __u32 gid;
     char comm[COMM_LEN];
     char args[ARGS_LEN];
 };

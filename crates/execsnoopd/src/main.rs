@@ -33,8 +33,8 @@ struct Args {
 #[derive(Clone, Serialize)]
 struct LogEntry {
     timestamp: String,
-    pid: i32,
-    ppid: i32,
+    pid: u32,
+    ppid: u32,
     uid: u32,
     gid: u32,
     comm: String,
@@ -42,13 +42,13 @@ struct LogEntry {
 }
 
 struct ProcessInfo {
-    ppid: i32,
+    ppid: u32,
     comm: String,
     args: String,
 }
 
 struct DaemonState {
-    processes: Arc<PapayaMap<u32, Arc<PapayaMap<i32, ProcessInfo>>>>,
+    processes: Arc<PapayaMap<u32, Arc<PapayaMap<u32, ProcessInfo>>>>,
     log_file: Option<File>,
 }
 
@@ -94,7 +94,7 @@ impl DaemonState {
         }
     }
 
-    fn list_processes(&self, uid: u32) -> Vec<(i32, i32, String, String)> {
+    fn list_processes(&self, uid: u32) -> Vec<(u32, u32, String, String)> {
         let processes = self.processes.pin();
         if let Some(uid_map) = processes.get(&uid) {
             let uid_map = uid_map.pin();
@@ -107,14 +107,14 @@ impl DaemonState {
         }
     }
 
-    fn get_parent(&self, uid: u32, pid: i32) -> Option<i32> {
+    fn get_parent(&self, uid: u32, pid: u32) -> Option<u32> {
         let processes = self.processes.pin();
         processes.get(&uid).and_then(|uid_map| {
             uid_map.pin().get(&pid).map(|info| info.ppid)
         })
     }
 
-    fn get_dependencies(&self, uid: u32, pid: i32) -> Vec<i32> {
+    fn get_dependencies(&self, uid: u32, pid: u32) -> Vec<u32> {
         let mut deps = Vec::new();
         let mut current_pid = pid;
         let mut seen = HashSet::new();
@@ -183,7 +183,7 @@ async fn handle_client(mut stream: UnixStream, state: Arc<Mutex<DaemonState>>) -
                 }
             }
             Some("dep") => {
-                let pid: i32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+                let pid: u32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
 
                 if pid == 0 {
                     Response {
@@ -202,7 +202,7 @@ async fn handle_client(mut stream: UnixStream, state: Arc<Mutex<DaemonState>>) -
                 }
             }
             Some("parent") => {
-                let pid: i32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+                let pid: u32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
 
                 if pid == 0 {
                     Response {

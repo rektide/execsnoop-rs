@@ -9,8 +9,8 @@ use serde::Serialize;
 
 #[derive(Serialize)]
 struct JsonEvent {
-    pid: i32,
-    ppid: i32,
+    pid: u32,
+    ppid: u32,
     uid: u32,
     gid: u32,
     comm: String,

@@ -15,3 +15,4 @@ libbpf-rs.workspace = true
 anyhow.workspace = true
 plain.workspace = true
 libc.workspace = true
+execsnoop-core.workspace = true

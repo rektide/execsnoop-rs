@@ -359,6 +359,7 @@ dependencies = [
  "bytes",
  "clap",
  "execsnoop-aya-common",
+ "execsnoop-core",
  "libc",
  "serde",
  "serde_json",
@@ -380,10 +381,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "execsnoop-core"
+version = "0.1.0"
+dependencies = [
+ "plain",
+ "serde",
+]
+
+[[package]]
 name = "execsnoop-rs"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "execsnoop-core",
  "libbpf-cargo",
  "libbpf-rs",
  "libc",
