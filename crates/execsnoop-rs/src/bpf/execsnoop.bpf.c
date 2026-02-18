@@ -11,9 +11,8 @@ const volatile uid_t targ_uid = 0;
 struct event _event = {0};
 
 struct {
-    __uint(type, BPF_MAP_TYPE_PERF_EVENT_ARRAY);
-    __type(key, u32);
-    __type(value, u32);
+    __uint(type, BPF_MAP_TYPE_RINGBUF);
+    __uint(max_entries, 256 * 1024);
 } events SEC(".maps");
 
 static __always_inline bool filter(pid_t pid, pid_t ppid, uid_t uid)
@@ -30,27 +29,33 @@ static __always_inline bool filter(pid_t pid, pid_t ppid, uid_t uid)
 SEC("tp/sched/sched_process_exec")
 int trace_sched_process_exec(void *ctx)
 {
-    struct event event = {};
+    struct event *event;
     struct task_struct *task;
     const char *args;
-    
-    task = (struct task_struct *)bpf_get_current_task();
-    
-    event.pid = bpf_get_current_pid_tgid() >> 32;
-    event.ppid = BPF_CORE_READ(task, real_parent, tgid);
-    event.uid = bpf_get_current_uid_gid();
-    event.gid = bpf_get_current_uid_gid() >> 32;
-    
-    if (!filter(event.pid, event.ppid, event.uid))
+
+    event = bpf_ringbuf_reserve(&events, sizeof(*event), 0);
+    if (!event)
         return 0;
-    
-    bpf_get_current_comm(&event.comm, sizeof(event.comm));
-    
+
+    task = (struct task_struct *)bpf_get_current_task();
+
+    event->pid = bpf_get_current_pid_tgid() >> 32;
+    event->ppid = BPF_CORE_READ(task, real_parent, tgid);
+    event->uid = bpf_get_current_uid_gid();
+    event->gid = bpf_get_current_uid_gid() >> 32;
+
+    if (!filter(event->pid, event->ppid, event->uid)) {
+        bpf_ringbuf_discard(event, 0);
+        return 0;
+    }
+
+    bpf_get_current_comm(&event->comm, sizeof(event->comm));
+
     args = (const char *)ctx;
-    bpf_probe_read_user_str(&event.args, sizeof(event.args), args);
-    
-    bpf_perf_event_output(ctx, &events, BPF_F_CURRENT_CPU, &event, sizeof(event));
-    
+    bpf_probe_read_user_str(&event->args, sizeof(event->args), args);
+
+    bpf_ringbuf_submit(event, 0);
+
     return 0;
 }
 

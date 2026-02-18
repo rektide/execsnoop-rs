@@ -10,10 +10,9 @@ use std::time::Duration;
 
 use anyhow::Result;
 use clap::Parser;
-use execsnoop_rs::{Event, ExecsnoopSkelBuilder};
+use execsnoop_rs::{create_ring_buffer, Event, ExecsnoopSkelBuilder};
 use jiff::Zoned;
 use libbpf_rs::skel::{OpenSkel, Skel, SkelBuilder};
-use libbpf_rs::PerfBufferBuilder;
 use papaya::HashMap as PapayaMap;
 use serde::Serialize;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -291,25 +290,24 @@ async fn main() -> Result<()> {
     });
 
     let skel_builder = ExecsnoopSkelBuilder::default();
-    let mut open_object = MaybeUninit::uninit();
-    let open_skel = skel_builder.open(&mut open_object)?;
+    let open_object = Box::leak(Box::new(MaybeUninit::<libbpf_rs::OpenObject>::uninit()));
+    let open_skel = skel_builder.open(open_object)?;
     let mut skel = open_skel.load()?;
     skel.attach()?;
 
     tracing::info!("Tracing exec() calls.");
 
     let state_clone = state.clone();
-    let perf = PerfBufferBuilder::new(&skel.maps.events)
-        .sample_cb(move |_cpu, data| {
-            let mut event = Event::default();
-            if plain::copy_from_bytes(&mut event, data).is_ok() {
-                let mut state = state_clone.blocking_lock();
-                state.record_event(&event);
-            }
-        })
-        .build()?;
+    let ring = create_ring_buffer(&skel, move |data: &[u8]| {
+        let mut event = Event::default();
+        if plain::copy_from_bytes(&mut event, data).is_ok() {
+            let mut state = state_clone.blocking_lock();
+            state.record_event(&event);
+        }
+        0
+    })?;
 
     loop {
-        perf.poll(Duration::from_millis(100))?;
+        ring.poll(Duration::from_millis(100))?;
     }
 }
