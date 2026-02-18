@@ -1,0 +1,17 @@
+[package]
+name = "execsnoopctl"
+description = "CLI tool to query execsnoopd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "execsnoopctl"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

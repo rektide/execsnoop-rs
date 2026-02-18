@@ -1,0 +1,23 @@
+[package]
+name = "execsnoopd"
+description = "A user-usable json-lines logging daemon for execsnoop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "execsnoopd"
+path = "src/main.rs"
+
+[dependencies]
+execsnoop-rs.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+papaya.workspace = true
+tokio.workspace = true
+jiff.workspace = true
