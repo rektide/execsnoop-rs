@@ -20,8 +20,8 @@ A library and binaries for tracing exec() syscalls using eBPF.
 | Crate | Description | Status |
 |-------|-------------|--------|
 | `execsnoop-aya-common` | Shared Event struct (no_std) | ✅ Complete |
-| `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf | ✅ BPF complete, needs bpf-linker |
-| `execsnoop-aya` | Userspace binary using aya | 🚧 WIP - API updates needed |
+| `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf | ✅ Complete |
+| `execsnoop-aya` | Userspace binary using aya | ✅ Complete |
 
 ---
 
@@ -31,6 +31,15 @@ A library and binaries for tracing exec() syscalls using eBPF.
 
 ```bash
 sudo ./execsnoop-rs-bin
+{"pid":1234,"ppid":1,"uid":1000,"gid":1000,"comm":"ls","args":"-la"}
+```
+
+## `execsnoop-aya`
+
+> Pure Rust implementation (BPF + userspace) using aya
+
+```bash
+sudo ./execsnoop-aya
 {"pid":1234,"ppid":1,"uid":1000,"gid":1000,"comm":"ls","args":"-la"}
 ```
 
