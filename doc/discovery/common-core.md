@@ -265,6 +265,225 @@ Skip Options 2, 3, 4 - they add complexity without sufficient benefit for this p
 
 ---
 
+## Can Backend Be no_std?
+
+Let's analyze what the `Backend` trait actually requires:
+
+```rust
+pub trait Backend {
+    type Error: std::error::Error + Send + Sync + 'static;
+    
+    fn new() -> Result<Self, Self::Error>;
+    fn attach(&mut self) -> Result<(), Self::Error>;
+    fn poll(&mut self, timeout: Duration) -> Result<Vec<Event>, Self::Error>;
+}
+```
+
+### Dependency Analysis
+
+| Item | Available In | Notes |
+|------|-------------|-------|
+| `Duration` | `core::time::Duration` | ✅ Already in core, no std needed |
+| `Vec<Event>` | `alloc::vec::Vec` | Requires `alloc` crate |
+| `Error` trait | `core::error::Error` | Nightly only, or use custom bound |
+| `Result` | `core::result::Result` | ✅ In core |
+| `Send`, `Sync` | `core::marker` | ✅ In core |
+
+### Key Insight
+
+**Backend is never used by eBPF code.** It's purely a userspace trait for loading/attaching/polling BPF programs. The eBPF crate only needs the `Event` type.
+
+This suggests a split architecture:
+
+```
+execsnoop-core/           # no_std + alloc
+├── Event                 # No alloc needed
+├── Backend trait         # Needs alloc for Vec<Event>
+└── (no serde/plain)      # Those need std
+
+execsnoop-aya-ebpf/       # no_std, no alloc
+└── uses only Event       # From core, feature-gated
+```
+
+### Option A: no_std + alloc for Backend
+
+```rust
+// execsnoop-core/src/lib.rs
+#![no_std]
+
+extern crate alloc;
+
+use alloc::vec::Vec;
+use core::time::Duration;
+
+pub struct Event { ... }  // Same as before
+
+pub trait Backend {
+    type Error: core::fmt::Debug + Send + Sync + 'static;
+    
+    fn new() -> Result<Self, Self::Error> where Self: Sized;
+    fn attach(&mut self) -> Result<(), Self::Error>;
+    fn poll(&mut self, timeout: Duration) -> Result<Vec<Event>, Self::Error>;
+}
+```
+
+**Can eBPF depend on this?**
+
+The `Event` type needs neither std nor alloc. If we feature-gate properly:
+
+```toml
+# execsnoop-core/Cargo.toml
+[features]
+default = ["std"]
+std = ["alloc", "serde", "plain"]
+alloc = []
+
+# execsnoop-aya-ebpf/Cargo.toml  
+[dependencies]
+execsnoop-core = { path = "...", default-features = false }
+# No alloc feature, just the base no_std Event
+```
+
+**Problem:** Even without enabling features, cargo still needs to compile the crate. If the crate has `extern crate alloc` at the root, the eBPF target will fail because `alloc` isn't available for `bpfel-unknown-none`.
+
+**Confidence: 4/10** - The alloc dependency at crate root blocks this.
+
+### Option B: Separate Crates for Event vs Backend
+
+```
+execsnoop-core/           # Pure no_std, no alloc
+└── Event only
+
+execsnoop-backend/        # no_std + alloc OR std
+├── Depends on execsnoop-core
+├── Backend trait
+└── Error wrapper types
+```
+
+```rust
+// execsnoop-core/src/lib.rs
+#![no_std]
+
+pub struct Event { ... }
+
+// execsnoop-backend/src/lib.rs
+#![no_std]
+extern crate alloc;
+
+use alloc::vec::Vec;
+use core::time::Duration;
+use execsnoop_core::Event;
+
+pub trait Backend { ... }
+```
+
+**What's left in Backend crate?**
+- `Backend` trait definition
+- Possibly a generic `Error` wrapper type
+- Helper types for callback-based APIs
+
+**Can eBPF use this?**
+- eBPF depends only on `execsnoop-core` (pure no_std)
+- Userspace backends depend on `execsnoop-backend`
+- Clean separation
+
+**Confidence: 8/10** - This architecture works. The only cost is an extra crate.
+
+### Option C: Core with Conditional Backend
+
+```rust
+// execsnoop-core/src/lib.rs
+#![no_std]
+
+pub struct Event { ... }
+
+#[cfg(feature = "alloc")]
+extern crate alloc;
+
+#[cfg(feature = "alloc")]
+pub mod backend {
+    use alloc::vec::Vec;
+    use core::time::Duration;
+    use crate::Event;
+    
+    pub trait Backend { ... }
+}
+```
+
+The `alloc` dependency is only compiled when the feature is enabled. eBPF would use `default-features = false` and never see the alloc code.
+
+**Confidence: 7/10** - Should work, but conditional module exports can be tricky.
+
+### Option D: Invert - eBPF Owns Event
+
+Instead of trying to share from core to eBPF, have eBPF define Event:
+
+```
+execsnoop-aya-common/     # no_std, used by eBPF
+└── Event definition
+
+execsnoop-aya-ebpf/       # uses common::Event
+execsnoop-rs/             # copies Event layout from C header
+
+execsnoop-core/           # std only, for Backend
+├── Defines its own Event (must match layout)
+└── Backend trait
+```
+
+This is essentially what we have now, just acknowledging the duplication is intentional.
+
+**Confidence: 9/10** - Current approach, works fine.
+
+---
+
+## What Would Be in execsnoop-backend?
+
+If we split to `execsnoop-core` (Event only) + `execsnoop-backend` (trait):
+
+```
+execsnoop-backend/
+├── Cargo.toml
+│   [dependencies]
+│   execsnoop-core = { path = "../core" }
+│   
+└── src/lib.rs
+    #![no_std]
+    extern crate alloc;
+    
+    use alloc::vec::Vec;
+    use core::time::Duration;
+    use execsnoop_core::Event;
+    
+    /// Simple error bound that works without std::error::Error
+    pub trait BackendError: core::fmt::Debug + core::fmt::Display + Send + Sync + 'static {}
+    impl<T: core::fmt::Debug + core::fmt::Display + Send + Sync + 'static> BackendError for T {}
+    
+    pub trait Backend {
+        type Error: BackendError;
+        
+        fn new() -> Result<Self, Self::Error> where Self: Sized;
+        fn attach(&mut self) -> Result<(), Self::Error>;
+        fn poll(&mut self, timeout: Duration) -> Result<Vec<Event>, Self::Error>;
+    }
+    
+    // Optional: callback-based variant for RingBuf
+    pub trait CallbackBackend {
+        type Error: BackendError;
+        
+        fn new() -> Result<Self, Self::Error>;
+        fn attach(&mut self) -> Result<(), Self::Error>;
+        fn subscribe<F>(&mut self, callback: F) -> Result<(), Self::Error>
+        where
+            F: FnMut(Event) + Send + 'static;
+    }
+```
+
+That's it - ~40 lines. Very minimal crate.
+
+**Worth it?** Only if we want eBPF to share the Event type with core. Given the current duplication is ~20 lines and never changes, probably not worth the extra crate.
+
+---
+
 ## After RingBuf Migration
 
 Once aya switches from PerfEventArray to RingBuf:
