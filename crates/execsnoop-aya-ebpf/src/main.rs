@@ -2,15 +2,11 @@
 #![no_std]
 
 use aya_ebpf::{
-    helpers::{bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_get_current_uid_gid},
+    helpers::{bpf_get_current_pid_tgid, bpf_get_current_uid_gid},
     macros::tracepoint,
     programs::TracePointContext,
-    EbpfContext,
 };
 use execsnoop_aya_common::{Event, ARGS_LEN, COMM_LEN};
-
-#[aya_ebpf::map]
-static mut EVENTS: aya_ebpf::maps::PerfEventArray<Event> = aya_ebpf::maps::PerfEventArray::new(0);
 
 #[tracepoint(category = "sched", name = "sched_process_exec")]
 pub fn sched_process_exec(ctx: TracePointContext) -> u32 {
@@ -20,7 +16,7 @@ pub fn sched_process_exec(ctx: TracePointContext) -> u32 {
     }
 }
 
-unsafe fn try_sched_process_exec(_ctx: TracePointContext) -> Result<u32, u32> {
+unsafe fn try_sched_process_exec(ctx: TracePointContext) -> Result<u32, u32> {
     let pid_tgid = bpf_get_current_pid_tgid();
     let uid_gid = bpf_get_current_uid_gid();
 
@@ -33,12 +29,20 @@ unsafe fn try_sched_process_exec(_ctx: TracePointContext) -> Result<u32, u32> {
         args: [0u8; ARGS_LEN],
     };
 
-    bpf_get_current_comm(event.comm.as_mut_ptr(), COMM_LEN as u32);
+    match aya_ebpf::helpers::bpf_get_current_comm() {
+        Ok(comm) => {
+            event.comm[..comm.len()].copy_from_slice(&comm);
+        }
+        Err(_) => {}
+    }
 
-    EVENTS.output(&event, 0);
+    aya_ebpf::maps::PerfEventArray::output(unsafe { &EVENTS }, &ctx, &event, 0);
 
     Ok(0)
 }
+
+#[aya_ebpf::map(name = "EVENTS")]
+static mut EVENTS: aya_ebpf::maps::PerfEventArray<Event> = aya_ebpf::maps::PerfEventArray::new(0);
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {

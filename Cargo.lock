@@ -357,6 +357,7 @@ dependencies = [
  "aya",
  "aya-build",
  "clap",
+ "execsnoop-aya-common",
  "serde",
  "serde_json",
  "tokio",
