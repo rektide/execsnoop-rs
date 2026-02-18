@@ -3,7 +3,9 @@ use std::io::{self, Write};
 use anyhow::Result;
 use aya::maps::perf::PerfEventArray;
 use aya::programs::TracePoint;
+use aya::util::online_cpus;
 use aya::{include_bytes_aligned, Ebpf};
+use bytes::BytesMut;
 use clap::Parser;
 use execsnoop_aya_common::Event;
 use serde::Serialize;
@@ -50,9 +52,9 @@ fn handle_event(data: &[u8]) {
     if data.len() < std::mem::size_of::<Event>() {
         return;
     }
-    let event: Event = unsafe { std::ptr::read(data.as_ptr() as *const _) };
+    let event: &Event = unsafe { &*(data.as_ptr() as *const Event) };
 
-    let json_event = JsonEvent::from(&event);
+    let json_event = JsonEvent::from(event);
     if let Ok(line) = serde_json::to_string(&json_event) {
         let stdout = io::stdout();
         let mut handle = stdout.lock();
@@ -86,14 +88,24 @@ fn main() -> Result<()> {
 
     tracing::info!("Tracing exec() calls. Press Ctrl-C to stop.");
 
-    let perf_array: PerfEventArray<_> = ebpf.map("EVENTS").unwrap().try_into()?;
-    let mut perf_reader = perf_array.open(0, None)?;
-    let mut buffers = vec![[0u8; 4096]; 8];
+    let mut perf_array: PerfEventArray<_> = ebpf.map_mut("EVENTS").unwrap().try_into()?;
+
+    let cpus = online_cpus().map_err(|(_, e)| anyhow::anyhow!("{}", e))?;
+    let mut buffers = Vec::new();
+    for cpu_id in cpus {
+        let buf = perf_array.open(cpu_id, None)?;
+        buffers.push(buf);
+    }
 
     loop {
-        let events = perf_reader.read_events(&mut buffers)?;
-        for i in 0..events.read {
-            handle_event(&buffers[i]);
+        for buf in &mut buffers {
+            let mut out_bufs: [BytesMut; 8] =
+                std::array::from_fn(|_| BytesMut::with_capacity(1024));
+            let events = buf.read_events(&mut out_bufs)?;
+            for data in out_bufs.iter().take(events.read) {
+                handle_event(data);
+            }
         }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
 }
