@@ -5,6 +5,9 @@ members = [
     "crates/execsnoop-rs-bin",
     "crates/execsnoopd",
     "crates/execsnoopctl",
+    "crates/execsnoop-aya",
+    "crates/execsnoop-aya-ebpf",
+    "crates/execsnoop-aya-common",
 ]
 
 [workspace.package]
@@ -15,8 +18,18 @@ repository = "https://github.com/rektide/execsnoop-rc"
 
 [workspace.dependencies]
 execsnoop-rs = { path = "crates/execsnoop-rs" }
+execsnoop-aya = { path = "crates/execsnoop-aya" }
+execsnoop-aya-common = { path = "crates/execsnoop-aya-common" }
+execsnoop-aya-ebpf = { path = "crates/execsnoop-aya-ebpf" }
+
 libbpf-rs = "0.26"
 libbpf-cargo = "0.26"
+aya = { git = "https://github.com/aya-rs/aya", default-features = false }
+aya-build = { git = "https://github.com/aya-rs/aya", default-features = false }
+aya-ebpf = { git = "https://github.com/aya-rs/aya", default-features = false }
+aya-log = { git = "https://github.com/aya-rs/aya", default-features = false }
+aya-log-ebpf = { git = "https://github.com/aya-rs/aya", default-features = false }
+
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 tracing = "0.1"
@@ -28,3 +41,7 @@ libc = "0.2"
 jiff = "0.2"
 papaya = "0.2"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "io-util", "macros", "sync"] }
+
+[profile.release.package.execsnoop-aya-ebpf]
+debug = 2
+codegen-units = 1
