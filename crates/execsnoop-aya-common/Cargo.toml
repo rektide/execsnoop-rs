@@ -4,3 +4,4 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+execsnoop-core-event = { path = "../execsnoop-core-event", default-features = false }

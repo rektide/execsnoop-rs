@@ -359,7 +359,7 @@ dependencies = [
  "bytes",
  "clap",
  "execsnoop-aya-common",
- "execsnoop-core",
+ "execsnoop-core-backend",
  "libc",
  "serde",
  "serde_json",
@@ -371,6 +371,9 @@ dependencies = [
 [[package]]
 name = "execsnoop-aya-common"
 version = "0.1.0"
+dependencies = [
+ "execsnoop-core-event",
+]
 
 [[package]]
 name = "execsnoop-aya-ebpf"
@@ -381,7 +384,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "execsnoop-core"
+name = "execsnoop-core-backend"
+version = "0.1.0"
+dependencies = [
+ "execsnoop-core-event",
+]
+
+[[package]]
+name = "execsnoop-core-event"
 version = "0.1.0"
 dependencies = [
  "plain",
@@ -393,11 +403,10 @@ name = "execsnoop-rs"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "execsnoop-core",
+ "execsnoop-core-backend",
  "libbpf-cargo",
  "libbpf-rs",
  "libc",
- "plain",
  "vmlinux",
 ]
 

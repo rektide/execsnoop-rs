@@ -5,7 +5,6 @@ use aya::programs::TracePoint;
 use aya::util::online_cpus;
 use aya::{include_bytes_aligned, Ebpf};
 use bytes::BytesMut;
-use execsnoop_core::{Backend, Event};
 
 #[derive(Debug)]
 pub struct Error(anyhow::Error);
@@ -13,12 +12,6 @@ pub struct Error(anyhow::Error);
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
-    }
-}
-
-impl std::error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.0.source()
     }
 }
 
@@ -63,7 +56,7 @@ pub struct AyaBackend {
     buffers: Vec<aya::maps::perf::PerfEventArrayBuffer<aya::maps::MapData>>,
 }
 
-impl Backend for AyaBackend {
+impl execsnoop_core_backend::Backend for AyaBackend {
     type Error = Error;
 
     fn new() -> Result<Self, Self::Error> {
@@ -125,4 +118,4 @@ impl Backend for AyaBackend {
     }
 }
 
-pub use execsnoop_aya_common::Event as RawEvent;
+pub use execsnoop_core_backend::{Backend, BackendError, Event, ARGS_LEN, COMM_LEN};

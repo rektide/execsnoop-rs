@@ -2,7 +2,6 @@ use std::mem::MaybeUninit;
 use std::time::Duration;
 
 use anyhow::anyhow;
-pub use execsnoop_core::{Backend, Event};
 use libbpf_rs::skel::{OpenSkel, Skel, SkelBuilder};
 use libbpf_rs::OpenObject;
 
@@ -19,12 +18,6 @@ pub struct Error(anyhow::Error);
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
-    }
-}
-
-impl std::error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.0.source()
     }
 }
 
@@ -46,7 +39,7 @@ pub struct LibbpfBackend {
     events: std::sync::Arc<std::sync::Mutex<Vec<Event>>>,
 }
 
-impl Backend for LibbpfBackend {
+impl execsnoop_core_backend::Backend for LibbpfBackend {
     type Error = Error;
 
     fn new() -> Result<Self, Self::Error> {
@@ -120,3 +113,5 @@ where
     builder.add(&skel.maps.events, callback)?;
     Ok(builder.build()?)
 }
+
+pub use execsnoop_core_backend::{Backend, BackendError, Event, ARGS_LEN, COMM_LEN};

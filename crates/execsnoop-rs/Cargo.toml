@@ -13,6 +13,5 @@ vmlinux = { git = "https://github.com/libbpf/vmlinux.h.git", rev = "991dd4b8dfd8
 [dependencies]
 libbpf-rs.workspace = true
 anyhow.workspace = true
-plain.workspace = true
 libc.workspace = true
-execsnoop-core.workspace = true
+execsnoop-core-backend.workspace = true

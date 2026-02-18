@@ -1,0 +1,7 @@
+[package]
+name = "execsnoop-core-backend"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+execsnoop-core-event = { path = "../execsnoop-core-event", features = ["serde", "plain"] }

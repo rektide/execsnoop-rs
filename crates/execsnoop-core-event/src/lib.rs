@@ -1,4 +1,4 @@
-#![cfg_attr(not(feature = "std"), no_std)]
+#![no_std]
 
 use core::fmt;
 
@@ -59,20 +59,7 @@ impl fmt::Display for Event {
     }
 }
 
-#[cfg(feature = "std")]
-pub trait Backend {
-    type Error: std::error::Error + Send + Sync + 'static;
-
-    fn new() -> Result<Self, Self::Error>
-    where
-        Self: Sized;
-
-    fn attach(&mut self) -> Result<(), Self::Error>;
-
-    fn poll(&mut self, timeout: std::time::Duration) -> Result<std::vec::Vec<Event>, Self::Error>;
-}
-
-#[cfg(feature = "std")]
+#[cfg(feature = "serde")]
 impl serde::Serialize for Event {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -90,5 +77,5 @@ impl serde::Serialize for Event {
     }
 }
 
-#[cfg(feature = "std")]
+#[cfg(feature = "plain")]
 unsafe impl plain::Plain for Event {}

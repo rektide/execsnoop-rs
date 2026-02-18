@@ -1,5 +1,5 @@
 [package]
-name = "execsnoop-core"
+name = "execsnoop-core-event"
 version = "0.1.0"
 edition = "2024"
 
@@ -8,5 +8,6 @@ serde = { version = "1", features = ["derive"], optional = true }
 plain = { version = "0.2", optional = true }
 
 [features]
-default = ["std"]
-std = ["serde", "dep:plain"]
+default = []
+serde = ["dep:serde"]
+plain = ["dep:plain"]
