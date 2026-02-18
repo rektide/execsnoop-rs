@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::mem::MaybeUninit;
@@ -11,12 +11,13 @@ use anyhow::Result;
 use clap::Parser;
 use execsnoop_rs::{Event, ExecsnoopSkelBuilder};
 use jiff::Zoned;
-use libbpf_rs::skel::SkelBuilder;
+use libbpf_rs::skel::{OpenSkel, Skel, SkelBuilder};
 use libbpf_rs::PerfBufferBuilder;
 use papaya::HashMap as PapayaMap;
 use serde::Serialize;
-use tokio::net::{UnixListener, UnixStream};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{UnixListener, UnixStream};
+use tokio::sync::Mutex;
 
 #[derive(Parser)]
 #[command(name = "execsnoopd")]
@@ -24,7 +25,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 struct Args {
     #[arg(long, value_name = "FILE")]
     user_file: Option<PathBuf>,
-    
+
     #[arg(long, default_value = "/run/execsnoopd.sock")]
     socket: PathBuf,
 }
@@ -70,15 +71,20 @@ impl DaemonState {
             args: event.args_str().to_string(),
         };
 
-        let uid_map = self.processes.pin().get_or_insert_with(event.uid, || {
-            Arc::new(PapayaMap::new())
-        }).clone();
-        
-        uid_map.pin().insert(event.pid, ProcessInfo {
-            ppid: event.ppid,
-            comm: entry.comm.clone(),
-            args: entry.args.clone(),
-        });
+        let uid_map = self
+            .processes
+            .pin()
+            .get_or_insert_with(event.uid, || Arc::new(PapayaMap::new()))
+            .clone();
+
+        uid_map.pin().insert(
+            event.pid,
+            ProcessInfo {
+                ppid: event.ppid,
+                comm: entry.comm.clone(),
+                args: entry.args.clone(),
+            },
+        );
 
         if let Some(ref mut file) = self.log_file {
             if let Ok(line) = serde_json::to_string(&entry) {
@@ -111,8 +117,8 @@ impl DaemonState {
     fn get_dependencies(&self, uid: u32, pid: i32) -> Vec<i32> {
         let mut deps = Vec::new();
         let mut current_pid = pid;
-        let mut seen = std::collections::HashSet::new();
-        
+        let mut seen = HashSet::new();
+
         let processes = self.processes.pin();
         if let Some(uid_map) = processes.get(&uid) {
             let uid_map = uid_map.pin();
@@ -136,18 +142,16 @@ struct Response {
     error: Option<String>,
 }
 
-async fn handle_client(mut stream: UnixStream, state: Arc<tokio::sync::Mutex<DaemonState>>) -> Result<()> {
+async fn handle_client(mut stream: UnixStream, state: Arc<Mutex<DaemonState>>) -> Result<()> {
     let (reader, mut writer) = stream.split();
     let mut lines = BufReader::new(reader).lines();
-    
-    let uid = unsafe {
-        libc::geteuid()
-    };
+
+    let uid = unsafe { libc::geteuid() };
 
     while let Some(line) = lines.next_line().await? {
-        let parts: Vec<&str> = line.trim().split_whitespace().collect();
-        
-        let response = match parts.get(0).map(|s| *s) {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+
+        let response = match parts.first().copied() {
             Some("list") => {
                 let state = state.lock().await;
                 let processes = state.list_processes(uid);
@@ -158,10 +162,8 @@ async fn handle_client(mut stream: UnixStream, state: Arc<tokio::sync::Mutex<Dae
                 }
             }
             Some("dep") => {
-                let pid: i32 = parts.get(1)
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0);
-                
+                let pid: i32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+
                 if pid == 0 {
                     Response {
                         success: false,
@@ -179,10 +181,8 @@ async fn handle_client(mut stream: UnixStream, state: Arc<tokio::sync::Mutex<Dae
                 }
             }
             Some("parent") => {
-                let pid: i32 = parts.get(1)
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0);
-                
+                let pid: i32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+
                 if pid == 0 {
                     Response {
                         success: false,
@@ -201,7 +201,7 @@ async fn handle_client(mut stream: UnixStream, state: Arc<tokio::sync::Mutex<Dae
                             success: false,
                             data: None,
                             error: Some("process not found".to_string()),
-                        }
+                        },
                     }
                 }
             }
@@ -209,7 +209,7 @@ async fn handle_client(mut stream: UnixStream, state: Arc<tokio::sync::Mutex<Dae
                 success: false,
                 data: None,
                 error: Some(format!("unknown command: {}", line)),
-            }
+            },
         };
 
         let json = serde_json::to_string(&response)?;
@@ -217,7 +217,7 @@ async fn handle_client(mut stream: UnixStream, state: Arc<tokio::sync::Mutex<Dae
         writer.write_all(b"\n").await?;
         writer.flush().await?;
     }
-    
+
     Ok(())
 }
 
@@ -230,23 +230,20 @@ async fn main() -> Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        Some(OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)?)
+        Some(OpenOptions::new().create(true).append(true).open(path)?)
     } else {
         None
     };
 
-    let state = Arc::new(tokio::sync::Mutex::new(DaemonState::new(log_file)));
-    
+    let state = Arc::new(Mutex::new(DaemonState::new(log_file)));
+
     if let Some(parent) = args.socket.parent() {
         std::fs::create_dir_all(parent)?;
     }
     if args.socket.exists() {
         std::fs::remove_file(&args.socket)?;
     }
-    
+
     let listener = UnixListener::bind(&args.socket)?;
     std::fs::set_permissions(&args.socket, std::fs::Permissions::from_mode(0o666))?;
 
@@ -271,9 +268,9 @@ async fn main() -> Result<()> {
         }
     });
 
-    let mut skel_builder = ExecsnoopSkelBuilder::default();
+    let skel_builder = ExecsnoopSkelBuilder::default();
     let mut open_object = MaybeUninit::uninit();
-    let mut open_skel = skel_builder.open(&mut open_object)?;
+    let open_skel = skel_builder.open(&mut open_object)?;
     let mut skel = open_skel.load()?;
     skel.attach()?;
 

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use execsnoop_rs::{Event, ExecsnoopSkelBuilder};
-use libbpf_rs::skel::SkelBuilder;
+use libbpf_rs::skel::{OpenSkel, Skel, SkelBuilder};
 use libbpf_rs::PerfBufferBuilder;
 use serde::Serialize;
 
@@ -49,9 +49,9 @@ fn handle_event(_cpu: i32, data: &[u8]) {
 fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
 
-    let mut skel_builder = ExecsnoopSkelBuilder::default();
+    let skel_builder = ExecsnoopSkelBuilder::default();
     let mut open_object = MaybeUninit::uninit();
-    let mut open_skel = skel_builder.open(&mut open_object)?;
+    let open_skel = skel_builder.open(&mut open_object)?;
     let mut skel = open_skel.load()?;
     skel.attach()?;
 

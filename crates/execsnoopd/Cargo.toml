@@ -12,6 +12,9 @@ path = "src/main.rs"
 
 [dependencies]
 execsnoop-rs.workspace = true
+libbpf-rs.workspace = true
+plain.workspace = true
+libc.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 tracing.workspace = true
