@@ -38,7 +38,7 @@ impl From<aya::programs::ProgramError> for Error {
 }
 
 pub struct AyaBackend {
-    _ebpf: Ebpf,
+    ebpf: Ebpf,
     ring_buf: RingBuf<aya::maps::MapData>,
 }
 
@@ -46,38 +46,29 @@ impl execsnoop_core_backend::Backend for AyaBackend {
     type Error = Error;
 
     fn new() -> Result<Self, Self::Error> {
-        let rlim = libc::rlimit {
-            rlim_cur: libc::RLIM_INFINITY,
-            rlim_max: libc::RLIM_INFINITY,
-        };
-        unsafe {
-            libc::setrlimit(libc::RLIMIT_MEMLOCK, &rlim);
-        }
+        set_memlock_limit(libc::RLIM_INFINITY as u64);
 
         let mut ebpf = Ebpf::load(include_bytes_aligned!(concat!(
             env!("OUT_DIR"),
             "/execsnoop-aya-ebpf"
         )))?;
 
-        let program: &mut TracePoint = ebpf
-            .program_mut("sched_process_exec")
-            .ok_or_else(|| Error(anyhow::anyhow!("program not found")))?
-            .try_into()?;
-        program.load()?;
-        program.attach("sched", "sched_process_exec")?;
-
         let ring_buf = ebpf
             .take_map("EVENTS")
             .ok_or_else(|| Error(anyhow::anyhow!("EVENTS map not found")))?;
         let ring_buf = RingBuf::try_from(ring_buf)?;
 
-        Ok(Self {
-            _ebpf: ebpf,
-            ring_buf,
-        })
+        Ok(Self { ebpf, ring_buf })
     }
 
     fn attach(&mut self) -> Result<(), Self::Error> {
+        let program: &mut TracePoint = self
+            .ebpf
+            .program_mut("sched_process_exec")
+            .ok_or_else(|| Error(anyhow::anyhow!("program not found")))?
+            .try_into()?;
+        program.load()?;
+        program.attach("sched", "sched_process_exec")?;
         Ok(())
     }
 
@@ -94,3 +85,31 @@ impl execsnoop_core_backend::Backend for AyaBackend {
 }
 
 pub use execsnoop_core_backend::{Backend, BackendError, Event, ARGS_LEN, COMM_LEN};
+
+pub fn set_memlock_limit(limit: u64) {
+    let rlim = libc::rlimit {
+        rlim_cur: limit,
+        rlim_max: limit,
+    };
+    unsafe {
+        libc::setrlimit(libc::RLIMIT_MEMLOCK, &rlim);
+    }
+}
+
+impl AyaBackend {
+    pub fn new_with_memlock(limit: u64) -> Result<Self, Error> {
+        set_memlock_limit(limit);
+
+        let mut ebpf = Ebpf::load(include_bytes_aligned!(concat!(
+            env!("OUT_DIR"),
+            "/execsnoop-aya-ebpf"
+        )))?;
+
+        let ring_buf = ebpf
+            .take_map("EVENTS")
+            .ok_or_else(|| Error(anyhow::anyhow!("EVENTS map not found")))?;
+        let ring_buf = RingBuf::try_from(ring_buf)?;
+
+        Ok(Self { ebpf, ring_buf })
+    }
+}

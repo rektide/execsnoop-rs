@@ -1,0 +1,22 @@
+[package]
+name = "execsnoop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde_json.workspace = true
+execsnoop-core-backend.workspace = true
+
+execsnoop-rs = { workspace = true, optional = true }
+execsnoop-aya = { workspace = true, optional = true }
+
+[features]
+default = ["libbpf"]
+libbpf = ["dep:execsnoop-rs"]
+aya = ["dep:execsnoop-aya"]

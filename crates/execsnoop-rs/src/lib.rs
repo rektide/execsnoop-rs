@@ -46,8 +46,7 @@ impl execsnoop_core_backend::Backend for LibbpfBackend {
         let skel_builder = execsnoop::ExecsnoopSkelBuilder::default();
         let open_object = Box::leak(Box::new(MaybeUninit::<OpenObject>::uninit()));
         let open_skel = skel_builder.open(open_object)?;
-        let mut skel = open_skel.load()?;
-        skel.attach()?;
+        let skel = open_skel.load()?;
 
         let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let events_clone = events.clone();

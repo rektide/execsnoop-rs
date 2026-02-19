@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/execsnoop",
     "crates/execsnoop-core-event",
     "crates/execsnoop-core-backend",
     "crates/execsnoop-rs",
@@ -8,8 +9,10 @@ members = [
     "crates/execsnoopd",
     "crates/execsnoopctl",
     "crates/execsnoop-aya",
-    "crates/execsnoop-aya-ebpf",
     "crates/execsnoop-aya-common",
+]
+exclude = [
+    "crates/execsnoop-aya-ebpf",
 ]
 
 [workspace.package]
@@ -19,6 +22,7 @@ license = "MIT"
 repository = "https://github.com/rektide/execsnoop-rc"
 
 [workspace.dependencies]
+execsnoop = { path = "crates/execsnoop" }
 execsnoop-core-event = { path = "crates/execsnoop-core-event" }
 execsnoop-core-backend = { path = "crates/execsnoop-core-backend" }
 execsnoop-rs = { path = "crates/execsnoop-rs" }
