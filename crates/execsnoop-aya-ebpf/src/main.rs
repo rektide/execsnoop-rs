@@ -6,6 +6,7 @@ use aya_ebpf::{
     helpers::{bpf_get_current_pid_tgid, bpf_get_current_uid_gid},
     macros::{btf_map, tracepoint},
     programs::TracePointContext,
+    EbpfContext,
 };
 use execsnoop_aya_common::{Event, ARGS_LEN, COMM_LEN};
 
@@ -22,7 +23,7 @@ fn sched_process_exec(ctx: TracePointContext) -> u32 {
     }
 }
 
-unsafe fn try_sched_process_exec(_ctx: TracePointContext) -> Result<u32, u32> {
+unsafe fn try_sched_process_exec(ctx: TracePointContext) -> Result<u32, u32> {
     let Some(mut entry) = EVENTS.reserve(0) else {
         return Ok(0);
     };
@@ -46,6 +47,11 @@ unsafe fn try_sched_process_exec(_ctx: TracePointContext) -> Result<u32, u32> {
         }
         Err(_) => {}
     }
+
+    let _ = aya_ebpf::helpers::bpf_probe_read_user_str_bytes(
+        ctx.as_ptr() as *const u8,
+        &mut event.args,
+    );
 
     entry.write(event);
     entry.submit(0);
