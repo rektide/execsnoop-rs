@@ -9,10 +9,19 @@ members = [
     "crates/execsnoopd",
     "crates/execsnoopctl",
     "crates/execsnoop-aya",
+    "crates/execsnoop-aya-ebpf",
     "crates/execsnoop-aya-common",
 ]
-exclude = [
-    "crates/execsnoop-aya-ebpf",
+default-members = [
+    "crates/execsnoop",
+    "crates/execsnoop-core-event",
+    "crates/execsnoop-core-backend",
+    "crates/execsnoop-rs",
+    "crates/execsnoop-rs-bin",
+    "crates/execsnoopd",
+    "crates/execsnoopctl",
+    "crates/execsnoop-aya",
+    "crates/execsnoop-aya-common",
 ]
 
 [workspace.package]
