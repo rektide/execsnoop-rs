@@ -1,5 +1,34 @@
 # Discovery: Capturing exec() Arguments in eBPF
 
+## Table of Contents
+
+- [The Problem](#the-problem)
+- [Initial State](#initial-state)
+  - [What We Had](#what-we-had)
+  - [Symptoms](#symptoms)
+- [Investigation Path](#investigation-path)
+  - [Step 1: Understanding the Tracepoint Format](#step-1-understanding-the-tracepoint-format)
+  - [Step 2: Checking sys_enter_execve](#step-2-checking-sys_enter_execve)
+  - [Step 3: Reference Implementation Analysis](#step-3-reference-implementation-analysis)
+- [Two Approaches](#two-approaches)
+  - [Approach 1: Trace sys_enter_execve Only](#approach-1-trace-sys_enter_execve-only)
+  - [Approach 2: Use Both Tracepoints](#approach-2-use-both-tracepoints)
+  - [Approach 3: sched_process_exec Only (Current - Broken)](#approach-3-sched_process_exec-only-current---broken)
+- [Sub-Problems and Solutions](#sub-problems-and-solutions)
+  - [Sub-Problem 1: Where Are the Arguments?](#sub-problem-1-where-are-the-arguments)
+  - [Sub-Problem 2: Reading User Strings from Kernel](#sub-problem-2-reading-user-strings-from-kernel)
+  - [Sub-Problem 3: Argument Array vs Single String](#sub-problem-3-argument-array-vs-single-string)
+  - [Sub-Problem 4: Maximum Argument Count/Size](#sub-problem-4-maximum-argument-countsize)
+  - [Sub-Problem 5: Race Conditions](#sub-problem-5-race-conditions)
+  - [Sub-Problem 6: Failed Execs](#sub-problem-6-failed-execs)
+  - [Sub-Problem 7: comm vs filename](#sub-problem-7-comm-vs-filename)
+- [Current State vs Reference](#current-state-vs-reference)
+- [Recommended Fix](#recommended-fix)
+  - [Option A: Simple Fix (sys_enter_execve only)](#option-a-simple-fix-sys_enter_execve-only)
+  - [Option B: Robust Fix (dual tracepoints)](#option-b-robust-fix-dual-tracepoints)
+- [Lessons Learned](#lessons-learned)
+- [References](#references)
+
 ## The Problem
 
 Both libbpf and aya backends were failing to capture command-line arguments for exec() syscalls. This document traces the investigation into why, and what approaches are available.
