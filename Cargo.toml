@@ -4,6 +4,7 @@ members = [
     "crates/execsnoop",
     "crates/execsnoop-core-event",
     "crates/execsnoop-core-backend",
+    "crates/execsnoop-core-any",
     "crates/execsnoop-rs",
     "crates/execsnoop-rs-bin",
     "crates/execsnoopd",
@@ -16,6 +17,7 @@ default-members = [
     "crates/execsnoop",
     "crates/execsnoop-core-event",
     "crates/execsnoop-core-backend",
+    "crates/execsnoop-core-any",
     "crates/execsnoop-rs",
     "crates/execsnoop-rs-bin",
     "crates/execsnoopd",
@@ -34,6 +36,7 @@ repository = "https://github.com/rektide/execsnoop-rc"
 execsnoop = { path = "crates/execsnoop" }
 execsnoop-core-event = { path = "crates/execsnoop-core-event" }
 execsnoop-core-backend = { path = "crates/execsnoop-core-backend" }
+execsnoop-core-any = { path = "crates/execsnoop-core-any" }
 execsnoop-rs = { path = "crates/execsnoop-rs" }
 execsnoop-aya = { path = "crates/execsnoop-aya" }
 execsnoop-aya-common = { path = "crates/execsnoop-aya-common" }

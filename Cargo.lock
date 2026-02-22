@@ -395,6 +395,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "execsnoop-core-any"
+version = "0.1.0"
+dependencies = [
+ "execsnoop-aya",
+ "execsnoop-core-backend",
+ "execsnoop-rs",
+]
+
+[[package]]
 name = "execsnoop-core-backend"
 version = "0.1.0"
 dependencies = [
