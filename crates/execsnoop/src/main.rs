@@ -3,36 +3,56 @@ use std::time::Duration;
 
 use anyhow::Result;
 use clap::Parser;
-use execsnoop_core_any::{AnyBackend, Backend};
+use execsnoop_core_backend::Backend;
 
 #[derive(Parser)]
 #[command(name = "execsnoop")]
 #[command(about = "Trace exec() syscalls")]
 struct Args {
+    #[cfg(feature = "any")]
     #[arg(long, default_value = "libbpf")]
     backend: String,
 
+    #[cfg(any(feature = "any", feature = "aya"))]
     #[arg(long, default_value = "4194304")]
     memlock: u64,
 }
 
 fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
-    let args = Args::parse();
+    let _args = Args::parse();
 
-    let mut backend = if args.backend == "aya" {
-        AnyBackend::aya_with_memlock(args.memlock)
-    } else {
-        AnyBackend::from_name(&args.backend)
-    }
-    .map_err(|e| anyhow::anyhow!("{}", e))?;
+    #[cfg(feature = "any")]
+    let mut backend = {
+        use execsnoop_core_any::AnyBackend;
+        if _args.backend == "aya" {
+            AnyBackend::aya_with_memlock(_args.memlock)
+        } else {
+            AnyBackend::from_name(&_args.backend)
+        }
+        .map_err(|e| anyhow::anyhow!("{}", e))?
+    };
+
+    #[cfg(all(feature = "libbpf", not(feature = "any")))]
+    let mut backend = execsnoop_rs::LibbpfBackend::new().map_err(|e| anyhow::anyhow!("{}", e))?;
+
+    #[cfg(all(feature = "aya", not(feature = "any")))]
+    let mut backend = execsnoop_aya::AyaBackend::new_with_memlock(_args.memlock)
+        .map_err(|e| anyhow::anyhow!("{}", e))?;
 
     backend.attach().map_err(|e| anyhow::anyhow!("{}", e))?;
 
+    #[cfg(feature = "any")]
     tracing::info!(
         "Tracing exec() calls with {} backend. Press Ctrl-C to stop.",
-        args.backend
+        _args.backend
     );
+
+    #[cfg(all(feature = "libbpf", not(feature = "any")))]
+    tracing::info!("Tracing exec() calls with libbpf backend. Press Ctrl-C to stop.");
+
+    #[cfg(all(feature = "aya", not(feature = "any")))]
+    tracing::info!("Tracing exec() calls with aya backend. Press Ctrl-C to stop.");
 
     loop {
         let events = backend

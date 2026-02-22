@@ -355,7 +355,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "execsnoop-aya",
  "execsnoop-core-any",
+ "execsnoop-core-backend",
+ "execsnoop-rs",
  "serde_json",
  "tracing",
  "tracing-subscriber",
