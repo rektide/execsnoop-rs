@@ -1,29 +1,27 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/execsnoop",
-    "crates/execsnoop-core-event",
-    "crates/execsnoop-core-backend",
-    "crates/execsnoop-core-any",
-    "crates/execsnoop-rs",
-    "crates/execsnoop-rs-bin",
-    "crates/execsnoopd",
-    "crates/execsnoopctl",
-    "crates/execsnoop-aya",
-    "crates/execsnoop-aya-ebpf",
-    "crates/execsnoop-aya-common",
+    "crates/cli",
+    "crates/core/event",
+    "crates/core/backend",
+    "crates/core/any",
+    "crates/libbpf/attempt",
+    "crates/aya/common",
+    "crates/aya/ebpf",
+    "crates/aya/attempt",
+    "crates/daemon",
+    "crates/controller",
 ]
 default-members = [
-    "crates/execsnoop",
-    "crates/execsnoop-core-event",
-    "crates/execsnoop-core-backend",
-    "crates/execsnoop-core-any",
-    "crates/execsnoop-rs",
-    "crates/execsnoop-rs-bin",
-    "crates/execsnoopd",
-    "crates/execsnoopctl",
-    "crates/execsnoop-aya",
-    "crates/execsnoop-aya-common",
+    "crates/cli",
+    "crates/core/event",
+    "crates/core/backend",
+    "crates/core/any",
+    "crates/libbpf/attempt",
+    "crates/aya/common",
+    "crates/aya/attempt",
+    "crates/daemon",
+    "crates/controller",
 ]
 
 [workspace.package]
@@ -33,14 +31,13 @@ license = "MIT"
 repository = "https://github.com/rektide/execsnoop-rc"
 
 [workspace.dependencies]
-execsnoop = { path = "crates/execsnoop" }
-execsnoop-core-event = { path = "crates/execsnoop-core-event" }
-execsnoop-core-backend = { path = "crates/execsnoop-core-backend" }
-execsnoop-core-any = { path = "crates/execsnoop-core-any" }
-execsnoop-rs = { path = "crates/execsnoop-rs" }
-execsnoop-aya = { path = "crates/execsnoop-aya" }
-execsnoop-aya-common = { path = "crates/execsnoop-aya-common" }
-execsnoop-aya-ebpf = { path = "crates/execsnoop-aya-ebpf" }
+execsnoop-event = { path = "crates/core/event" }
+execsnoop-backend = { path = "crates/core/backend" }
+execsnoop-any = { path = "crates/core/any" }
+execsnoop-libbpf-attempt = { path = "crates/libbpf/attempt" }
+execsnoop-aya-common = { path = "crates/aya/common" }
+execsnoop-aya-ebpf = { path = "crates/aya/ebpf" }
+execsnoop-aya-attempt = { path = "crates/aya/attempt" }
 
 libbpf-rs = "0.26"
 libbpf-cargo = "0.26"

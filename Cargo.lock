@@ -355,36 +355,41 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "execsnoop-aya",
- "execsnoop-core-any",
- "execsnoop-core-backend",
- "execsnoop-rs",
+ "execsnoop-any",
+ "execsnoop-aya-attempt",
+ "execsnoop-backend",
+ "execsnoop-libbpf-attempt",
  "serde_json",
  "tracing",
  "tracing-subscriber",
 ]
 
 [[package]]
-name = "execsnoop-aya"
+name = "execsnoop-any"
+version = "0.1.0"
+dependencies = [
+ "execsnoop-aya-attempt",
+ "execsnoop-backend",
+ "execsnoop-libbpf-attempt",
+]
+
+[[package]]
+name = "execsnoop-aya-attempt"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "aya",
  "aya-build",
- "clap",
  "execsnoop-aya-common",
- "execsnoop-core-backend",
+ "execsnoop-backend",
  "libc",
- "serde_json",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "execsnoop-aya-common"
 version = "0.1.0"
 dependencies = [
- "execsnoop-core-event",
+ "execsnoop-event",
 ]
 
 [[package]]
@@ -396,23 +401,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "execsnoop-core-any"
+name = "execsnoop-backend"
 version = "0.1.0"
 dependencies = [
- "execsnoop-aya",
- "execsnoop-core-backend",
- "execsnoop-rs",
+ "execsnoop-event",
 ]
 
 [[package]]
-name = "execsnoop-core-backend"
-version = "0.1.0"
-dependencies = [
- "execsnoop-core-event",
-]
-
-[[package]]
-name = "execsnoop-core-event"
+name = "execsnoop-event"
 version = "0.1.0"
 dependencies = [
  "plain",
@@ -420,29 +416,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "execsnoop-rs"
+name = "execsnoop-libbpf-attempt"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "execsnoop-core-backend",
+ "execsnoop-backend",
  "libbpf-cargo",
  "libbpf-rs",
  "libc",
  "vmlinux",
-]
-
-[[package]]
-name = "execsnoop-rs-bin"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "execsnoop-rs",
- "libbpf-rs",
- "plain",
- "serde",
- "serde_json",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -461,7 +443,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "execsnoop-rs",
+ "execsnoop-libbpf-attempt",
  "jiff",
  "libbpf-rs",
  "libc",

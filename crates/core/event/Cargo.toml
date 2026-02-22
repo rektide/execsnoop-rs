@@ -1,0 +1,15 @@
+[package]
+name = "execsnoop-event"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["serde"]
+serde = ["dep:serde"]
+plain = ["dep:plain"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+plain = { workspace = true, optional = true }

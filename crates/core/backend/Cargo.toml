@@ -1,0 +1,9 @@
+[package]
+name = "execsnoop-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+execsnoop-event = { path = "../event", features = ["serde", "plain"] }

@@ -1,0 +1,16 @@
+[package]
+name = "execsnoop-any"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+execsnoop-backend.workspace = true
+execsnoop-libbpf-attempt = { workspace = true, optional = true }
+execsnoop-aya-attempt = { workspace = true, optional = true }
+
+[features]
+default = ["libbpf"]
+libbpf = ["dep:execsnoop-libbpf-attempt"]
+aya = ["dep:execsnoop-aya-attempt"]
