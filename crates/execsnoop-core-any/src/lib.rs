@@ -1,8 +1,6 @@
 use core::time::Duration;
 use std::vec::Vec;
 
-use execsnoop_core_backend::{Backend, Event};
-
 #[derive(Debug)]
 pub enum AnyError {
     #[cfg(feature = "libbpf")]
@@ -64,7 +62,7 @@ impl AnyBackend {
     }
 }
 
-impl Backend for AnyBackend {
+impl execsnoop_core_backend::Backend for AnyBackend {
     type Error = AnyError;
 
     fn new() -> Result<Self, Self::Error> {
@@ -87,7 +85,10 @@ impl Backend for AnyBackend {
         }
     }
 
-    fn poll(&mut self, timeout: Duration) -> Result<Vec<Event>, Self::Error> {
+    fn poll(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Vec<execsnoop_core_backend::Event>, Self::Error> {
         match self {
             #[cfg(feature = "libbpf")]
             Self::Libbpf(b) => b.poll(timeout).map_err(AnyError::Libbpf),
@@ -100,4 +101,4 @@ impl Backend for AnyBackend {
 #[cfg(feature = "aya")]
 pub use execsnoop_aya::set_memlock_limit;
 
-pub use execsnoop_core_backend::{ARGS_LEN, COMM_LEN};
+pub use execsnoop_core_backend::{Backend, Event, ARGS_LEN, COMM_LEN};
