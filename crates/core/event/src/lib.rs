@@ -1,9 +1,7 @@
 #![no_std]
 
-use core::fmt;
-
 pub const COMM_LEN: usize = 16;
-pub const ARGS_LEN: usize = 192;
+pub const ARGS_LEN: usize = 64;
 
 const ZERO_COMM: [u8; COMM_LEN] = [0u8; COMM_LEN];
 const ZERO_ARGS: [u8; ARGS_LEN] = [0u8; ARGS_LEN];
@@ -41,21 +39,6 @@ impl Event {
     pub fn args_str(&self) -> &str {
         let nul = self.args.iter().position(|&c| c == 0).unwrap_or(ARGS_LEN);
         core::str::from_utf8(&self.args[..nul]).unwrap_or("")
-    }
-}
-
-impl fmt::Display for Event {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{:6} {:6} {:6} {:6} {:16} {}",
-            self.pid,
-            self.ppid,
-            self.uid,
-            self.gid,
-            self.comm_str(),
-            self.args_str()
-        )
     }
 }
 

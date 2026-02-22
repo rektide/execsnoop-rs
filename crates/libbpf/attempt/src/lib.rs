@@ -5,11 +5,13 @@ use anyhow::anyhow;
 use libbpf_rs::skel::{OpenSkel, Skel, SkelBuilder};
 use libbpf_rs::OpenObject;
 
-mod execsnoop {
-    include!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/bpf/execsnoop.skel.rs"
-    ));
+mod skels {
+    pub mod full {
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/bpf/skels/full.skel.rs"
+        ));
+    }
 }
 
 #[derive(Debug)]
@@ -33,17 +35,19 @@ impl From<libbpf_rs::Error> for Error {
     }
 }
 
+pub use execsnoop_backend::{Backend, BackendError, Event, ARGS_LEN, COMM_LEN};
+
 pub struct LibbpfBackend {
-    skel: execsnoop::ExecsnoopSkel<'static>,
+    skel: skels::full::FullSkel<'static>,
     ring: libbpf_rs::RingBuffer<'static>,
     events: std::sync::Arc<std::sync::Mutex<Vec<Event>>>,
 }
 
-impl execsnoop_backend::Backend for LibbpfBackend {
+impl Backend for LibbpfBackend {
     type Error = Error;
 
     fn new() -> Result<Self, Self::Error> {
-        let skel_builder = execsnoop::ExecsnoopSkelBuilder::default();
+        let skel_builder = skels::full::FullSkelBuilder::default();
         let open_object = Box::leak(Box::new(MaybeUninit::<OpenObject>::uninit()));
         let open_skel = skel_builder.open(open_object)?;
         let skel = open_skel.load()?;
@@ -53,18 +57,10 @@ impl execsnoop_backend::Backend for LibbpfBackend {
 
         let mut builder = libbpf_rs::RingBufferBuilder::new();
         builder.add(&skel.maps.events, move |data| {
-            if data.len() >= std::mem::size_of::<execsnoop::types::event>() {
-                let raw: &execsnoop::types::event = unsafe { &*(data.as_ptr() as *const _) };
-                let event = Event {
-                    pid: raw.pid,
-                    ppid: raw.ppid,
-                    uid: raw.uid,
-                    gid: raw.gid,
-                    comm: i8_to_u8_array(&raw.comm),
-                    args: i8_to_u8_array(&raw.args),
-                };
+            if data.len() >= std::mem::size_of::<Event>() {
+                let raw: &Event = unsafe { &*(data.as_ptr() as *const _) };
                 if let Ok(mut ev) = events_clone.lock() {
-                    ev.push(event);
+                    ev.push(*raw);
                 }
             }
             0
@@ -88,29 +84,3 @@ impl execsnoop_backend::Backend for LibbpfBackend {
         Ok(events.drain(..).collect())
     }
 }
-
-fn i8_to_u8_array<const N: usize>(src: &[i8; N]) -> [u8; N] {
-    let mut dst = [0u8; N];
-    for (i, &b) in src.iter().enumerate() {
-        dst[i] = b as u8;
-    }
-    dst
-}
-
-pub type ExecsnoopSkelBuilder = execsnoop::ExecsnoopSkelBuilder;
-pub type ExecsnoopSkel = execsnoop::ExecsnoopSkel<'static>;
-pub type OpenExecsnoopSkel = execsnoop::OpenExecsnoopSkel<'static>;
-
-pub fn create_ring_buffer<F>(
-    skel: &ExecsnoopSkel,
-    callback: F,
-) -> anyhow::Result<libbpf_rs::RingBuffer<'static>>
-where
-    F: FnMut(&[u8]) -> i32 + 'static,
-{
-    let mut builder = libbpf_rs::RingBufferBuilder::new();
-    builder.add(&skel.maps.events, callback)?;
-    Ok(builder.build()?)
-}
-
-pub use execsnoop_backend::{Backend, BackendError, Event, ARGS_LEN, COMM_LEN};
