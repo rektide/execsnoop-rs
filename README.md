@@ -6,32 +6,15 @@ A library and binaries for tracing exec() syscalls using eBPF.
 
 ## Crates
 
-### Core
-
 | Crate | Description |
 |-------|-------------|
 | `execsnoop-event` | Event struct (no_std), shared by all backends |
 | `execsnoop-backend` | Backend trait definition |
 | `execsnoop-any` | Runtime backend selection (enum wrapper) |
-
-### libbpf Backend (C BPF + Rust userspace)
-
-| Crate | Description |
-|-------|-------------|
-| `execsnoop-libbpf-attempt` | BPF program using libbpf-rs with 6 profiles |
-
-### aya Backend (Pure Rust BPF)
-
-| Crate | Description |
-|-------|-------------|
-| `execsnoop-aya-common` | Shared types for eBPF/userspace |
+| `execsnoop-libbpf-attempt` | libbpf backend with 6 profiles |
+| `execsnoop-aya-common` | Shared types for aya eBPF/userspace |
 | `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf |
-| `execsnoop-aya-attempt` | Userspace library using aya |
-
-### Applications
-
-| Crate | Description |
-|-------|-------------|
+| `execsnoop-aya-attempt` | aya userspace library |
 | `execsnoop` | Unified CLI with runtime backend selection |
 | `execsnoopd` | Daemon with papaya maps, Unix socket |
 | `execsnoopctl` | CLI to query execsnoopd |
