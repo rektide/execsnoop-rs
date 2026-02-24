@@ -6,41 +6,50 @@ A library and binaries for tracing exec() syscalls using eBPF.
 
 ## Crates
 
-### libbpf-rs Implementation (C BPF + Rust userspace)
+### Core
 
-| Crate | Description | Status |
-|-------|-------------|--------|
-| `execsnoop-rs` | Library with BPF program using libbpf-rs | ✅ Complete |
-| `execsnoop-rs-bin` | Simple binary, outputs JSON lines | ✅ Complete |
-| `execsnoopd` | Daemon with papaya maps, Unix socket | ✅ Complete |
-| `execsnoopctl` | CLI to query execsnoopd | ✅ Complete |
+| Crate | Description |
+|-------|-------------|
+| `execsnoop-event` | Event struct (no_std), shared by all backends |
+| `execsnoop-backend` | Backend trait definition |
+| `execsnoop-any` | Runtime backend selection (enum wrapper) |
 
-### aya Implementation (Pure Rust BPF)
+### libbpf Backend (C BPF + Rust userspace)
 
-| Crate | Description | Status |
-|-------|-------------|--------|
-| `execsnoop-aya-common` | Shared Event struct (no_std) | ✅ Complete |
-| `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf | ✅ Complete |
-| `execsnoop-aya` | Userspace binary using aya | ✅ Complete |
+| Crate | Description |
+|-------|-------------|
+| `execsnoop-libbpf-attempt` | BPF program using libbpf-rs with 6 profiles |
+
+### aya Backend (Pure Rust BPF)
+
+| Crate | Description |
+|-------|-------------|
+| `execsnoop-aya-common` | Shared types for eBPF/userspace |
+| `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf |
+| `execsnoop-aya-attempt` | Userspace library using aya |
+
+### Applications
+
+| Crate | Description |
+|-------|-------------|
+| `execsnoop` | Unified CLI with runtime backend selection |
+| `execsnoopd` | Daemon with papaya maps, Unix socket |
+| `execsnoopctl` | CLI to query execsnoopd |
 
 ---
 
-## `execsnoop-rs-bin`
-
-> Simple binary that prints exec events as JSON lines
+## `execsnoop` (Unified CLI)
 
 ```bash
-sudo ./execsnoop-rs-bin
-{"pid":1234,"ppid":1,"uid":1000,"gid":1000,"comm":"ls","args":"-la"}
-```
+# Default (libbpf backend)
+sudo ./execsnoop
 
-## `execsnoop-aya`
+# Switch backend at runtime
+sudo ./execsnoop --backend aya
+sudo ./execsnoop --backend libbpf
 
-> Pure Rust implementation (BPF + userspace) using aya
-
-```bash
-sudo ./execsnoop-aya
-{"pid":1234,"ppid":1,"uid":1000,"gid":1000,"comm":"ls","args":"-la"}
+# Custom memlock for aya
+sudo ./execsnoop --backend aya --memlock 8388608
 ```
 
 ## `execsnoopd`
@@ -62,6 +71,24 @@ sudo ./execsnoop-aya
 | `list` | List all active processes for user |
 | `dep <pid>` | Print dependency chain for a given pid |
 
+## BPF Profiles
+
+The libbpf backend supports 6 profiles for different payload sizes:
+
+| Profile | pid | ppid | uid | gid | comm | args | Size |
+|---------|-----|------|-----|-----|------|------|------|
+| base | ✓ | ✓ | | | | | 8 bytes |
+| user | ✓ | ✓ | ✓ | ✓ | | | 16 bytes |
+| comm | ✓ | ✓ | | | ✓ | | 24 bytes |
+| comm_user | ✓ | ✓ | ✓ | ✓ | ✓ | | 32 bytes |
+| args | ✓ | ✓ | | | ✓ | ✓ | 88 bytes |
+| full | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 96 bytes |
+
+Configure sizes at build time:
+```bash
+EXECSNOOP_COMM_LEN=32 EXECSNOOP_ARGS_LEN=128 cargo build --release
+```
+
 ## Building
 
 ### libbpf-rs version
@@ -81,7 +108,7 @@ cargo install bpf-linker
 # Install nightly toolchain with rust-src
 rustup toolchain install nightly --component rust-src
 
-cargo build -p execsnoop-aya --release
+cargo build -p execsnoop --no-default-features --features aya --release
 ```
 
 ## Architecture
@@ -93,7 +120,7 @@ cargo build -p execsnoop-aya --release
 └─────────────────┘                     └──────────────────┘
 
 execsnoopd:
-┌─────────────────┐    PerfEventArray   ┌──────────────────┐
+┌─────────────────┐     RingBuffer      ┌──────────────────┐
 │   BPF Program   │ ──────────────────▶ │   Daemon         │
 │                 │                     │  (papaya maps)    │
 └─────────────────┘                     │        │         │
