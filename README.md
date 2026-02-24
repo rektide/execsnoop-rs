@@ -6,18 +6,18 @@ A library and binaries for tracing exec() syscalls using eBPF.
 
 ## Crates
 
-| Crate | Description |
-|-------|-------------|
-| `execsnoop-event` | Event struct (no_std), shared by all backends |
-| `execsnoop-backend` | Backend trait definition |
-| `execsnoop-any` | Runtime backend selection (enum wrapper) |
-| `execsnoop-libbpf-attempt` | libbpf backend with 6 profiles |
-| `execsnoop-aya-common` | Shared types for aya eBPF/userspace |
-| `execsnoop-aya-ebpf` | BPF program in Rust using aya-ebpf |
-| `execsnoop-aya-attempt` | aya userspace library |
-| `execsnoop` | Unified CLI with runtime backend selection |
-| `execsnoopd` | Daemon with papaya maps, Unix socket |
-| `execsnoopctl` | CLI to query execsnoopd |
+| Crate | Subdir | Description |
+|-------|--------|-------------|
+| `execsnoop-event` | | Event struct (no_std), shared by all backends |
+| `execsnoop-backend` | | Backend trait definition |
+| `execsnoop-any` | | Runtime backend selection (enum wrapper) |
+| `execsnoop-libbpf-attempt` | libbpf | libbpf backend with 6 profiles |
+| `execsnoop-aya-common` | aya | Shared types for eBPF/userspace |
+| `execsnoop-aya-ebpf` | aya | BPF program in Rust using aya-ebpf |
+| `execsnoop-aya-attempt` | aya | aya userspace library |
+| `execsnoop` | | Unified CLI with runtime backend selection |
+| `execsnoopd` | | Daemon with papaya maps, Unix socket |
+| `execsnoopctl` | | CLI to query execsnoopd |
 
 ---
 
